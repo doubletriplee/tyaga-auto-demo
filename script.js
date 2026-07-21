@@ -9,6 +9,7 @@ const menu = document.querySelector('.menu-toggle');
 const nav = document.querySelector('.nav');
 const dialog = document.querySelector('#service-dialog');
 const toast = document.querySelector('#toast');
+let selectedSlot = { date: 'Ср, 22 июля', time: '10:00' };
 
 function updateTotal() {
   const base = checks.filter((item) => item.checked).reduce((sum, item) => sum + prices[item.value], 0);
@@ -31,9 +32,11 @@ const availability = [
 function renderTimes(day) {
   selectedDay.textContent = `${day[0]}, ${day[1]} июля`;
   times.innerHTML = day[2].map((time) => `<button type="button" class="time">${time}</button>`).join('');
+  selectedSlot = { date: `${day[0]}, ${day[1]} июля`, time: day[2][0] };
   times.querySelectorAll('.time').forEach((button) => button.addEventListener('click', () => {
     times.querySelectorAll('.time').forEach((item) => item.classList.remove('active'));
     button.classList.add('active');
+    selectedSlot.time = button.textContent;
   }));
 }
 availability.forEach((day, index) => {
@@ -69,11 +72,38 @@ document.querySelectorAll('.service-more').forEach((button) => button.addEventLi
 document.querySelector('.dialog-close').addEventListener('click', () => dialog.close());
 dialog.querySelector('.pill').addEventListener('click', () => dialog.close());
 
-document.querySelector('#booking-form').addEventListener('submit', (event) => {
+document.querySelector('#booking-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  toast.classList.add('show');
-  event.currentTarget.reset();
-  checks[0].checked = true;
-  updateTotal();
-  setTimeout(() => toast.classList.remove('show'), 4500);
+  const form = event.currentTarget;
+  const submit = form.querySelector('[type="submit"]');
+  const services = checks.filter((item) => item.checked).map((item) => item.closest('label').innerText.replace(/от\s[\d\s]+₽/, '').trim());
+  submit.disabled = true;
+  submit.textContent = 'Отправляем…';
+
+  try {
+    const result = await fetch('/api/lead', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: form.elements.name.value,
+        phone: form.elements.phone.value,
+        brand: brand.options[brand.selectedIndex].text,
+        services,
+        date: selectedSlot.date,
+        time: selectedSlot.time,
+        estimate: total.textContent,
+      }),
+    });
+    const data = await result.json();
+    if (!result.ok) throw new Error(data.error);
+    toast.textContent = 'Заявка отправлена. Мы свяжемся с вами для подтверждения.';
+    form.reset(); checks[0].checked = true; updateTotal();
+  } catch (error) {
+    toast.textContent = error.message || 'Не удалось отправить заявку. Попробуйте ещё раз.';
+  } finally {
+    toast.classList.add('show');
+    submit.disabled = false;
+    submit.innerHTML = 'Оставить заявку <span>↗</span>';
+    setTimeout(() => toast.classList.remove('show'), 5000);
+  }
 });
