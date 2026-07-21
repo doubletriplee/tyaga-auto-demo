@@ -63,12 +63,15 @@ const serviceCopy = {
   'Ремонт ходовой': 'Проверим подвеску, тормоза и рулевое управление, чтобы определить необходимый объём работ.',
   'Детейлинг': 'Подберём деликатный уход за кузовом и салоном: от глубокой очистки до защитного покрытия.'
 };
-document.querySelectorAll('.service-more').forEach((button) => button.addEventListener('click', () => {
-  const name = button.dataset.service;
-  document.querySelector('#dialog-title').textContent = name;
-  document.querySelector('#dialog-copy').textContent = serviceCopy[name];
-  dialog.showModal();
-}));
+function bindServiceButtons(root = document) {
+  root.querySelectorAll('.service-more').forEach((button) => button.addEventListener('click', () => {
+    const name = button.dataset.service;
+    document.querySelector('#dialog-title').textContent = name;
+    document.querySelector('#dialog-copy').textContent = serviceCopy[name] || 'Расскажем, что входит в услугу, и сориентируем по стоимости после уточнения задачи.';
+    dialog.showModal();
+  }));
+}
+bindServiceButtons();
 document.querySelector('.dialog-close').addEventListener('click', () => dialog.close());
 dialog.querySelector('.pill').addEventListener('click', () => dialog.close());
 
@@ -107,3 +110,47 @@ document.querySelector('#booking-form').addEventListener('submit', async (event)
     setTimeout(() => toast.classList.remove('show'), 5000);
   }
 });
+
+const escapeHtml = (value = '') => String(value).replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[character]);
+
+async function loadSanityContent() {
+  try {
+    const response = await fetch('/api/content');
+    if (!response.ok) return;
+    const { settings, services, gallery } = await response.json();
+
+    if (settings) {
+      const heroKicker = document.querySelector('.hero-copy .eyebrow');
+      const heroTitle = document.querySelector('.hero-copy h1');
+      const heroText = document.querySelector('.hero-text');
+      const contactDetails = document.querySelector('.contact-details p');
+      if (settings.address) {
+        heroKicker.innerHTML = `<span></span> Автосервис в Москве · ${escapeHtml(settings.address)}`;
+        contactDetails.innerHTML = `${escapeHtml(settings.address)}<br>${escapeHtml(settings.schedule || '')}`;
+      }
+      if (settings.heroTitle || settings.heroAccent) heroTitle.innerHTML = `${escapeHtml(settings.heroTitle || 'Автомобиль')}<br>в <em>${escapeHtml(settings.heroAccent || 'надёжных')}</em> руках.`;
+      if (settings.heroText) heroText.textContent = settings.heroText;
+      document.querySelectorAll('a[href^="tel:"]').forEach((link) => {
+        if (settings.phone) { link.href = `tel:${settings.phone.replace(/[^+\d]/g, '')}`; link.textContent = settings.phone; }
+      });
+      document.querySelectorAll('a[href^="mailto:"]').forEach((link) => {
+        if (settings.email) { link.href = `mailto:${settings.email}`; link.textContent = settings.email; }
+      });
+    }
+
+    if (services?.length) {
+      const grid = document.querySelector('#services .service-grid');
+      grid.innerHTML = services.map((service, index) => `<article class="service-card"><span>${String(index + 1).padStart(2, '0')}</span><div class="service-icon">${['◉', '⌁', '↻', '✦'][index % 4]}</div><h3>${escapeHtml(service.title)}</h3><p>${escapeHtml(service.description || '')}</p><button class="service-more" data-service="${escapeHtml(service.title)}">Подробнее <b>↗</b></button></article>`).join('');
+      bindServiceButtons(grid);
+    }
+
+    if (gallery?.length) {
+      const grid = document.querySelector('.gallery-grid');
+      grid.innerHTML = gallery.map((item, index) => `<figure class="${index === 0 ? 'gallery-main' : ''}"><img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}"><figcaption><span>${escapeHtml(item.title)}</span><b>${escapeHtml(item.subtitle || '')}</b></figcaption></figure>`).join('');
+    }
+  } catch (error) {
+    console.warn('Sanity content unavailable', error);
+  }
+}
+
+loadSanityContent();
