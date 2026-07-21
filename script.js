@@ -128,7 +128,12 @@ async function loadSanityContent() {
         heroKicker.innerHTML = `<span></span> Автосервис в Москве · ${escapeHtml(settings.address)}`;
         contactDetails.innerHTML = `${escapeHtml(settings.address)}<br>${escapeHtml(settings.schedule || '')}`;
       }
-      if (settings.heroTitle || settings.heroAccent) heroTitle.innerHTML = `${escapeHtml(settings.heroTitle || 'Автомобиль')}<br>в <em>${escapeHtml(settings.heroAccent || 'надёжных')}</em> руках.`;
+      if (settings.heroTitle || settings.heroAccent) {
+        const isLegacyBrokenTitle = settings.heroTitle === 'Тяга, которая' && settings.heroAccent === 'держит курс';
+        heroTitle.innerHTML = isLegacyBrokenTitle
+          ? 'Тяга — когда<br>автомобиль в <em>надёжных</em> руках.'
+          : `${escapeHtml(settings.heroTitle || 'Автомобиль')}<br>в <em>${escapeHtml(settings.heroAccent || 'надёжных')}</em> руках.`;
+      }
       if (settings.heroText) heroText.textContent = settings.heroText;
       document.querySelectorAll('a[href^="tel:"]').forEach((link) => {
         if (settings.phone) { link.href = `tel:${settings.phone.replace(/[^+\d]/g, '')}`; link.textContent = settings.phone; }
