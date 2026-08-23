@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+      - name: Validate site code and local assets
+        run: |
+          node --check script.js
+          node --check api/lead.js
+          node --check api/content.js
+          node --test tests/*.test.js
+      - name: Build Sanity Studio
+        run: |
+          npm ci --prefix studio
+          npm run build --prefix studio
